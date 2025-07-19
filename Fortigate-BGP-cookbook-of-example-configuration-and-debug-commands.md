@@ -72,6 +72,43 @@ Fortigate BGP case 1 network topology diagram
 
 
 
+FG3, AS1680:
+
+   *  Create prefix list to allow ONLY default route (0.0.0.0/0) and deny everything else.
+
+
+
+config router prefix-list
+    edit "accept-dflt-only"
+        config rule
+            edit 1
+                set prefix 0.0.0.0 0.0.0.0
+                unset ge
+                unset le
+            next
+        end
+    next
+end
+
+
+
+
+
+
+    * Prefer ISP1 to reach the Internet, having ISP2 as backup in case of failure. The easiest way to do so is via weight setting, which can be used inside config neighbor to set the weight for ALL routes learned from this neighbor. Or it can be used by first config route prefix-list to match specific route(s), then setting the weight for these specific matched routes inside config router route-map, which in turn will be applied to the neighbor. The other way would be to increase Local Preference of the routes learned from ISP1, but this would require to configure route-map, an additional extra step.
+    Here we are not trying to prefer specific routes via ISP1 but all routes learned from it, so I will set weight on the neighbor.
+
+    * The next step is to make sure my advertised route 10.10.10.1 is reachable via both ISPs, but is preferred by Internet clients via ISP1. Usually you do it by prepending your own AS number to the advertised route(s). I create route-map to do so:
+
+
+
+
+
+
+
+
+
+
 Based on this reference page:
 
 https://yurisk.info/2020/05/20/fortigate-bgp-cookbook-of-example-configuration-and-debug/
