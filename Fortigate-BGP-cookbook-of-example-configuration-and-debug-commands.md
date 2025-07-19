@@ -5,7 +5,7 @@
 
 
 
-** * BGP with two ISPs for multi-homing, each advertising a default gateway and a full routing table. Uses route-map, prefix list, weight**
+** * * BGP with two ISPs for multi-homing, each advertising a default gateway and a full routing table. Uses route-map, prefix list, weight**
 
 > > https://yurisk.info/2020/05/20/fortigate-bgp-cookbook-of-example-configuration-and-debug/#ee1
 
