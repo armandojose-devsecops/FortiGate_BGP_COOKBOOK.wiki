@@ -42,6 +42,35 @@
 
 
 
+List of all useful BGP debug and verification commands:
+show router bgp
+get router info bgp summary
+get router info bgp network
+get router info routing-table bgp
+get router info bgp neighbors
+get router info bgp neighbors advertised-routes
+get router info bgp neighbors routes
+get router info bgp neighbors received-routes
+diagnose sys tcpsock | grep 179
+diagnose ip router bgp level info
+diagnose ip router bgp all enable
+exec router clear bgp all
+
+BGP with two ISPs for multi-homing, each advertising default gateway and full routing table
+
+Task: Configure 2 BGP peerings with different providers, each ISP advertising to us (FG3, AS 1680) both, default and Internet routes. Limit the learned routes from each ISP to default route only. Advertise to both ISPs our internal network of 10.10.10.1, making sure clients on the Internet prefer ISP1 (AS 111) to reach this network. Also we want to use ISP1 to reach the Internet, and only if it fails to use ISP2.
+
+Solution.
+
+The topology of this case:
+
+Fortigate BGP case 1 network topology diagram
+
+
+
+<img width="437" height="260" alt="image" src="https://github.com/user-attachments/assets/561466e8-27da-455c-aba3-2294dcff255c" />
+
+
 
 Based on this reference page:
 
