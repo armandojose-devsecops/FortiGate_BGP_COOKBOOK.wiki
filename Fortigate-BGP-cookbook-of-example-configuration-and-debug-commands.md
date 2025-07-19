@@ -1,4 +1,4 @@
-**### ## # Welcome to the Fortigate BGP cookbook of example configuration and debug commands wiki!**
+** Welcome to the Fortigate BGP cookbook of example configuration and debug commands wiki!**
 
 
 
