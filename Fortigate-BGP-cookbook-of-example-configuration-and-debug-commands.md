@@ -29,15 +29,18 @@
 
 **Secure BGP session between ISP1 and FG3 with one way hash. Uses MD5 authentication**
 
+
 > > https://yurisk.info/2020/05/20/fortigate-bgp-cookbook-of-example-configuration-and-debug/#ee5
 
 
 **Make sure we can see received routing advertisements before and after any filtering is applied. Uses soft reconfiguration**
 
+
 > > https://yurisk.info/2020/05/20/fortigate-bgp-cookbook-of-example-configuration-and-debug/#ee6
 
 
 **Set up BGP peering between FG3 and FG1 using loopback in FG3**
+
 
 > > https://yurisk.info/2020/05/20/fortigate-bgp-cookbook-of-example-configuration-and-debug/#ee7
 
@@ -61,18 +64,18 @@
 List of all useful BGP debug and verification commands:
 
 
-show router bgp
-get router info bgp summary
-get router info bgp network
-get router info routing-table bgp
-get router info bgp neighbors
-get router info bgp neighbors advertised-routes
-get router info bgp neighbors routes
-get router info bgp neighbors received-routes
-diagnose sys tcpsock | grep 179
-diagnose ip router bgp level info
-diagnose ip router bgp all enable
-exec router clear bgp all
+**show router bgp**
+**get router info bgp summary**
+**get router info bgp network**
+**get router info routing-table bgp**
+**get router info bgp neighbors**
+**get router info bgp neighbors advertised-routes**
+**get router info bgp neighbors routes**
+**get router info bgp neighbors received-routes**
+**diagnose sys tcpsock | grep 179**
+**diagnose ip router bgp level info**
+**diagnose ip router bgp all enable**
+**exec router clear bgp all**
 
 BGP with two ISPs for multi-homing, each advertising default gateway and full routing table
 
