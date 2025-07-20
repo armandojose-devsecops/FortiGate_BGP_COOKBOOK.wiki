@@ -61,7 +61,7 @@
 
 
 
-List of all useful BGP debug and verification commands:
+**List of all useful BGP debug and verification commands:**
 
 
 **show router bgp**
@@ -98,7 +98,7 @@ List of all useful BGP debug and verification commands:
 
 Task: Configure 2 BGP peerings with different providers, each ISP advertising to us (FG3, AS 1680) both, default and Internet routes. Limit the learned routes from each ISP to default route only. Advertise to both ISPs our internal network of 10.10.10.1, making sure clients on the Internet prefer ISP1 (AS 111) to reach this network. Also we want to use ISP1 to reach the Internet, and only if it fails to use ISP2.
 
-Solution:
+### Solution:
 
 The topology of this case:
 
@@ -140,8 +140,139 @@ end
 
 
 
+config router route-map
+    edit "prepend-out"
+        config rule
+            edit 1
+                set set-aspath "1680 1680"
+            next
+        end
+    next
+end
 
 
+
+**Now I can configure both BGP peers on FG3, including redistributing the connected networks (here it is 10.10.10.1/32 of the loopback interface) to BGP: **
+
+
+
+config router bgp
+    set as 1680
+    config neighbor
+        edit "12.12.12.12"
+            set prefix-list-in "accept-dflt-only"
+            set remote-as 111
+            set weight 10
+        next
+        edit "13.13.13.6"
+            set prefix-list-in "accept-dflt-only"
+            set remote-as 222
+            set route-map-out "prepend-out"
+        next
+    end
+    config redistribute "connected"
+        set status enable
+    end
+
+
+
+
+
+
+Verification.
+
+As remote peers are not configured yet, the status will be oscillating between Active and Connect:
+
+
+
+get router info bgp summary
+
+
+
+
+
+FG3-AS1680 # get router info bgp summary
+BGP router identifier 10.10.10.1, local AS number 1680
+BGP table version is 1
+1 BGP AS-PATH entries
+0 BGP community entries
+
+Neighbor        V         AS MsgRcvd MsgSent   TblVer  InQ OutQ Up/Down  State/PfxRcd
+12.12.12.12     4        111       0       0        0    0    0    never Active     
+13.13.13.6      4        222       0       0        0    0    0    never Active     
+
+...
+
+Neighbor        V         AS MsgRcvd MsgSent   TblVer  InQ OutQ Up/Down  State/PfxRcd
+12.12.12.12     4        111       0       0        0    0    0    never Active     
+13.13.13.6      4        222       0       0        0    0    0    never Connect   
+
+
+
+
+FG1, FG6.
+
+BGP settings of both peers are almost identical (except local to each AS number and FG3 peering IP) so I will list just FG1. One note: unlike in FG3, which distributes into BGP the directly connected loopback 10.10.10.1, I need both Fortigates here to advertise default route 0.0.0.0/0 which they don't have. As I mentioned in the Configuration Flow graph - BGP will only advertise routes present in the active routing table (RIB) by default. The Fortigate has 2 ways to circumvent this BGP standard requirement: we can announce the default route with capability-default-originate, and for other routes we can use set network-import-check disable. But I am not using either of them here.
+To satisfy this condition, I add blackhole route to the 0.0.0.0/0 route, in Cisco world it is called "route to Null0". This adds 0.0.0.0/0 as static route which I can redistribute into BGP.
+Note 1: Additionally, to simulate "Internet" IPs, I added 8.8.8.8 as loopback in both FG1 and FG6 and redistribute them via redistribute connected.
+
+Note 2: Important point I glossed over in FG3 is router-id. Fortigate (as well as Cisco and most others) will take the highest IP address on the loopback interface available unless explicitly set. In this specific setup I have 8.8.8.8 address on both FG1 and FG6 set on their loopbacks to advertise them as "Internet" addresses to FG3. And this may cause a problem - if any BGP peer detects its own router-id coming from the peer, the BGP session will be torn down with NOTIFICATION sent. So, here it is a must, but generally is a good idea to set router-id manually to unique IP address. I will add unique router-id to FG3 and FG6.
+
+When such situation of duplicate router-id happens, Fortigate will show the error: 
+
+
+
+
+
+BGP: 12.12.12.12-Outgoing [DECODE] Open: Invalid Router ID 8.8.8.8
+
+
+
+
+FG1:
+
+config router static
+    edit 1
+        set dst 0.0.0.0/0
+        set blackhole enable
+    next
+end
+
+
+
+Verification
+
+Note: to save me typing, I add this alias to show routing table:
+
+
+
+config system alias
+    edit "rt"
+        set command "get router info routing all"
+    next
+end
+
+
+
+So when you see it in the output instead of the full command get router info routing all know it is an alias, and not a secret hidden command in Fortigate :).
+
+
+
+
+# alias rt
+
+Routing table for VRF=0
+Codes: K - kernel, C - connected, S - static, R - RIP, B - BGP
+       O - OSPF, IA - OSPF inter area
+       N1 - OSPF NSSA external type 1, N2 - OSPF NSSA external type 2
+       E1 - OSPF external type 1, E2 - OSPF external type 2
+       i - IS-IS, L1 - IS-IS level-1, L2 - IS-IS level-2, ia - IS-IS inter area
+       * - candidate default
+
+S*      0.0.0.0/0 [10/0] is a summary, Null    <--- This is the default route we want to be present in the RIB and now it is.
+C       2.2.2.2/32 is directly connected, Loop1
+C       8.8.8.8/32 is directly connected, Loop2
+C       13.13.13.0/24 is directly connected, port1
 
 
 
