@@ -379,11 +379,97 @@ Origin codes: i - IGP, e - EGP, ? - incomplete
 Total number of prefixes 4
 
 
+Looks good - we advertise 10.10.10.1, as well as other directly connected networks from port1, port2, and loopback.
+
+And what do we advertise to the ISP2?
+
+
+
+FG3-AS1680 # get router info bgp neighbors 13.13.13.6 advertised-routes
+
+
+
+BGP table version is 3, local router ID is 10.10.10.1
+Status codes: s suppressed, d damped, h history, * valid, > best, i - internal
+Origin codes: i - IGP, e - EGP, ? - incomplete
+
+   Network          Next Hop            Metric LocPrf Weight RouteTag Path
+*> 0.0.0.0/0        13.13.13.3                            10        0 1680 1680 111 ?
+*> 3.3.3.3/32       13.13.13.3                         32768        0 1680 1680 ?   <--- route-map prepends twice AS 1680 
+*> 10.10.10.1/32    13.13.13.3                         32768        0 1680 1680 ?
+*> 12.12.12.0/24    13.13.13.3                         32768        0 1680 1680 ?
+*> 13.13.13.0/24    13.13.13.3                         32768        0 1680 1680 ?
+
+Total number of prefixes 5
+
+
+
+As you probably noticed there are too many routes! Indeed we have a problem here - instead of advertising just our (AS 1680) routes as we do to the ISP1, we advertise also the routes we learned from ISP1 (0.0.0.0/0)! We have become transit AS - if ISP2 does not filter incoming from us routes, their clients may potentially reach networks behind ISP1 via us, and for free. Also ISP1 may see our re-advertisements of their routes as BGP hijacking, and be very unhappy about that. To fix this issue we need to implement route filtering, be it on ISP1 & ISP2 sides, or on our outgoing advertisements. I will look into it in the next scenario.
+
+The good news is that the route-map prepending AS 1680 to make ISP2 less preferred for our network works.
+
+Let's have a look at the work the prefix-list filtering is doing on FG3. The BGP debug should show it:
+FG3-AS1680 # diagnose ip router bgp level info
+
+Here I set BGP debug level to INFO, as the default level of ERROR will not show enough information. Next I can run the debug.
+diagnose ip router bgp all enable
+
+Unfortunately as the BGP session is already established nothing really happens, so I clear ALL BGP sessions (not something you want to do on production Fortigate lightly):
+
+
+
+exec router clear bgp all
+
+
+
+
+BGP: 13.13.13.6-Outgoing [FSM] State: OpenConfirm Event: 26
+id=20300 logdesc="BGP neighbor status changed" msg="BGP: %BGP-5-ADJCHANGE: neighbor 13.13.13.6 Up "   <--- The BGP session with ISP2 is established
+BGP: 13.13.13.6-Outgoing [DECODE] Update: NLRI Len(15)
+BGP: 13.13.13.6-Outgoing [FSM] State: Established Event: 27
+BGP: 13.13.13.6-Outgoing [RIB] Update: Received Prefix 0.0.0.0/0                  <--- And here we can see prefix-list filtering
+BGP: 13.13.13.6-Outgoing [RIB] Update: Prefix 13.13.13.0/24 denied due to filter  <--- in action , 0.0.0.0/0 is accepted but
+BGP: 13.13.13.6-Outgoing [RIB] Update: Prefix 8.8.8.8/32 denied due to filter     <--- the rest of received routes are discarded
+BGP: 13.13.13.6-Outgoing [RIB] Update: Prefix 2.2.2.2/32 denied due to filter
 
 
 
 
 
+Disable all debug:
+diagnose debug reset
+
+Prevent our Fortigate from becoming a transit AS, do not advertise learned via eBGP routes.
+
+As seen in the previous case, without any filtering on FG3 everything it learns from its BGP peers and is being installed in its routing table will be advertised to all the BGP peers.
+
+We can prevent it in few ways:
+- Filter outgoing advertisements to include only our networks by IPs (not very scalable, but granular)
+- Filter outgoing advertisements using AS number (much more scalable, but not granular)
+
+First is to explicitly allow our own networks in outgoing advertisements and block everything else. About blocking everything else - both prefix lists and ACLs have implicit deny any any, so it is not necessary to explicitly deny everything else.
+Matching networks using prefix lists
+
+Prefix lists use Prefix (network) and the Prefix Length (subnet mask length in bits) to look at when comparing the routes.
+Some examples of using prefix lists:
+
+
+
+<html><body>
+<!--StartFragment-->
+Prefix | What matches
+-- | --
+0.0.0.0/0 le 32 | Matches ANY prefix of ANY length
+0.0.0.0/0  ge 24 le 24 | Matches ANY network/prefix with subnet 24 bits long
+0.0.0.0/0 ge 24 | Matches any network with subnet mask of 24 bits or longer. Usually  used by uplink providers to block incoming routes which are too  specific, for preserving manageable size of the routing table.
+0.0.0.0/0 | Matches default route only
+10.0.0.0/8 | Matches
+13.13.0.0/16 ge 25 | Match any network prefix in range of 13.13.0.0/16 i.e. from  13.13.0.0 to 13.13.255.255, provided it also has bit mask length of 25  bits or longer. E.g. 13.13.123.0/25, 13.13.123.128/25 but not  13.13.0.0/24
+13.13.0.0/16 ge 25 le 30 | Match networks in range of 13.13.0.0 - 13.13.255.255 with bit mask of 25 or longer up to and including 30 bits.
+
+<!--EndFragment-->
+</body>
+</html>
 
 
 
