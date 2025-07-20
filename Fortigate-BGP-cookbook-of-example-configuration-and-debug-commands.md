@@ -455,21 +455,77 @@ Some examples of using prefix lists:
 
 
 
-<html><body>
-<!--StartFragment-->
-Prefix | What matches
--- | --
-0.0.0.0/0 le 32 | Matches ANY prefix of ANY length
-0.0.0.0/0  ge 24 le 24 | Matches ANY network/prefix with subnet 24 bits long
-0.0.0.0/0 ge 24 | Matches any network with subnet mask of 24 bits or longer. Usually  used by uplink providers to block incoming routes which are too  specific, for preserving manageable size of the routing table.
-0.0.0.0/0 | Matches default route only
-10.0.0.0/8 | Matches
-13.13.0.0/16 ge 25 | Match any network prefix in range of 13.13.0.0/16 i.e. from  13.13.0.0 to 13.13.255.255, provided it also has bit mask length of 25  bits or longer. E.g. 13.13.123.0/25, 13.13.123.128/25 but not  13.13.0.0/24
-13.13.0.0/16 ge 25 le 30 | Match networks in range of 13.13.0.0 - 13.13.255.255 with bit mask of 25 or longer up to and including 30 bits.
 
-<!--EndFragment-->
-</body>
-</html>
+<img width="440" height="277" alt="image" src="https://github.com/user-attachments/assets/73217c8e-c2b3-4706-918d-91dcc27cb2fd" />
+
+
+
+
+
+The following prefix-list will allow just networks 10.10.10.1/32 and 3.3.3.3/32:
+
+
+
+config router prefix-list
+    edit "own-nets-only-out"
+        config rule
+            edit 1
+                set prefix 10.10.10.1 255.255.255.255
+                unset ge
+                unset le
+            next
+            edit 2
+                set prefix 3.3.3.3 255.255.255.255
+                unset ge
+                unset le
+            next
+        end
+    next
+
+
+
+
+What is left is to apply the prefix list outbound to both peers on FG3:
+
+
+
+
+
+config router bgp
+    set as 1680
+    config neighbor
+        edit "12.12.12.12"
+            set prefix-list-in "accept-dflt-only"
+            set prefix-list-out "own-nets-only-out"
+            set remote-as 111
+            set weight 10
+        next
+        edit "13.13.13.6"
+            set prefix-list-in "accept-dflt-only"
+            set prefix-list-out "own-nets-only-out"
+            set remote-as 222
+            set route-map-out "prepend-out"
+        next
+    end
+
+
+
+The advertised routes before:   In this example  ,    get router info bgp neighbors 13.13.13.6 advertised-routes  
+and get router info bgp neighbors 12.12.12.12  advertised-routes  
+
+
+
+<img width="441" height="302" alt="image" src="https://github.com/user-attachments/assets/3a0438a2-17ae-40a8-832e-ca8039d42202" />
+
+
+And after applying the prefix list: get router info bgp neighbors 13.13.13.6 advertised-routes 
+
+
+
+<img width="443" height="217" alt="image" src="https://github.com/user-attachments/assets/2230d75d-2d77-45db-9899-cce61d418ec7" />
+
+
+
 
 
 
