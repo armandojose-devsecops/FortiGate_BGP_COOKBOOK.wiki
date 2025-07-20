@@ -518,11 +518,53 @@ and get router info bgp neighbors 12.12.12.12  advertised-routes
 <img width="441" height="302" alt="image" src="https://github.com/user-attachments/assets/3a0438a2-17ae-40a8-832e-ca8039d42202" />
 
 
-And after applying the prefix list: get router info bgp neighbors 13.13.13.6 advertised-routes 
+And after applying the prefix list: 
+
+get router info bgp neighbors 13.13.13.6 advertised-routes  
+
+and
+
+get router info bgp neighbors 12.12.12.12  advertised-routes
 
 
 
 <img width="443" height="217" alt="image" src="https://github.com/user-attachments/assets/2230d75d-2d77-45db-9899-cce61d418ec7" />
+
+
+
+
+
+****Matching networks using AS PATH list
+
+BGP advertised routes bear with them quite a lot of information on which we can match/filter and do other manipulation to our liking. One of the Well-known mandatory (i.e. present in EVERY route advertisement/withdrawal in BGP, the others being ORIGIN, and NEXT_HOP) is the AS_PATH attribute. So we can use it to allow advertising only our own routes with AS PATH lists. AS path lists use regular expressions to match the AS numbers in the path. The regex differs slightly from the familiar PCRE/sed. Special symbols understood:
+
+
+
+
+<img width="437" height="242" alt="image" src="https://github.com/user-attachments/assets/48f02824-6977-4727-bfc5-d7c694f4f4af" />
+
+
+
+
+Let's look at some examples of matching AS numbers.
+
+
+<img width="440" height="293" alt="image" src="https://github.com/user-attachments/assets/25766a6e-d22e-4e27-8136-45ae3444d79a" />
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
