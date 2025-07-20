@@ -276,6 +276,119 @@ C       13.13.13.0/24 is directly connected, port1
 
 
 
+Now let's configure the BGP on FG1:
+
+
+
+
+config router bgp
+    set as 111
+    set router-id 1.1.1.1
+    config neighbor
+        edit "12.12.12.3"
+            set remote-as 1680
+        next
+    end
+    config redistribute "connected"
+        set status enable
+    config redistribute "static"
+        set status enable
+    end
+
+
+
+
+
+**Verification**
+
+
+First, let's see if the BGP peering with two ISPs has been established (yes, it has).
+On FG3: 
+
+
+
+
+FG3-AS1680 #  get router info bgp summary
+
+BGP router identifier 10.10.10.1, local AS number 1680
+BGP table version is 7
+3 BGP AS-PATH entries
+0 BGP community entries
+
+Neighbor        V         AS MsgRcvd MsgSent   TblVer  InQ OutQ Up/Down  State/PfxRcd
+12.12.12.12     4        111     126     297        5    0    0 00:02:35        1
+13.13.13.6      4        222     121     288        6    0    0 00:02:12        1
+
+Total number of neighbors 2
+
+
+
+
+
+Let's see if we are getting default route from both peers:
+
+
+****get router info bgp network 0.0.0.0/0
+
+
+
+
+
+
+
+FG3-AS1680 # get router info bgp network 0.0.0.0/0
+BGP routing table entry for 0.0.0.0/0
+Paths: (2 available, best #2, table Default-IP-Routing-Table)     <--- Yes, we do
+  Advertised to non peer-group peers:
+   13.13.13.6                                                     <--- This is not good, read further why
+  222
+    13.13.13.6 from 13.13.13.6 (6.6.6.6)
+      Origin incomplete metric 0, localpref 100, valid, external
+      Last update: Wed May 20 12:06:00 2020
+
+  111
+    12.12.12.12 from 12.12.12.12 (1.1.1.1)         <--- default route from ISP1
+      Origin incomplete metric 0, localpref 100, weight 10, valid, external, best  <--- preferred because its weight is 10
+      Last update: Wed May 20 12:05:58 2020                                        <--- the 2nd ISP peer has weight not set, think 0
+
+
+
+
+
+
+Now we need to make sure we advertise our network 10.10.10.1 to both peers:
+
+This is what we advertise to ISP1:
+
+
+
+****FG3-AS1680 #get router info bgp neighbors 12.12.12.12 advertised-route
+
+
+
+BGP table version is 3, local router ID is 10.10.10.1
+Status codes: s suppressed, d damped, h history, * valid, > best, i - internal
+Origin codes: i - IGP, e - EGP, ? - incomplete
+
+   Network          Next Hop            Metric LocPrf Weight RouteTag Path
+*> 3.3.3.3/32       12.12.12.3                         32768        0 ?
+*> 10.10.10.1/32    12.12.12.3                         32768        0 ?
+*> 12.12.12.0/24    12.12.12.3                         32768        0 ?
+*> 13.13.13.0/24    12.12.12.3                         32768        0 ?
+
+Total number of prefixes 4
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 Based on this reference page:
