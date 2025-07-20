@@ -546,14 +546,102 @@ BGP advertised routes bear with them quite a lot of information on which we can 
 
 
 
+
 Let's look at some examples of matching AS numbers.
+
+
 
 
 <img width="440" height="293" alt="image" src="https://github.com/user-attachments/assets/25766a6e-d22e-4e27-8136-45ae3444d79a" />
 
 
 
+Now back to our FG3, let's create and apply AS path list filtering to advertise only our own nets to the BGP peers.
 
+
+****Step 1. Create aspath-list matching local routes:
+
+
+
+config router aspath-list
+
+    edit "LocalRoutesOnly"
+        config rule
+            edit 1
+                set action permit
+                set regexp "^$"
+            next
+        end
+    next
+end
+
+
+
+
+**Step 2. Create if needed (for ISP1) and/or edit existing route-map (for ISP2 there is already prepend-out for prepending AS) that uses the aspath-list for matching.**
+
+
+
+config router route-map
+    edit "prepend-out"
+        config rule
+            edit 1
+                set match-as-path "LocalRoutesOnly"    <-- adding the match for local routes only
+                set set-aspath "1680 1680"
+            next
+        end
+    next
+
+    edit "LocalRoutesOut"
+        config rule
+            edit 1
+                set match-as-path "LocalRoutesOnly"
+            next
+        end
+    next
+end
+
+
+
+
+
+**Step 3. Finally, apply route-map LocalRoutesOut to ISP1 and refreshing BGP session with ISP2 to activate the changes.**
+**NOTE: You do NOT need to reset/clear/soft clear BGP session in Fortigate after changing filtering of any kind (route-maps, prefix-lists, as-paths) for them to take effect. All modern versions of FortiGate have route-refresh capability turned on by default, so any change in filtering takes effect 2-3 minutes after being configured. Just wait a bit.**
+
+
+
+
+
+config router bgp
+    set as 1680
+    config neighbor
+        edit "12.12.12.12"
+            set prefix-list-in "accept-dflt-only"
+            set remote-as 111
+            set route-map-out "LocalRoutesOut"  <-- I removed here prefix-list ""own-nets-only-out"
+" as unnecessary anymore
+            set weight 10
+        next
+        edit "13.13.13.6"
+            set prefix-list-in "accept-dflt-only"
+            set remote-as 222
+            set route-map-out "prepend-out"
+        next
+    end
+    config redistribute "connected"
+        set status enable
+    end
+
+
+
+
+Verification
+
+ISP1, routes received from FG3:  in this case get router info bgp neighbor 12.12.12.3 routes
+
+
+
+<img width="448" height="106" alt="image" src="https://github.com/user-attachments/assets/9cd0136f-2edc-4e10-8c2f-e628758e7d44" />
 
 
 
